@@ -13,6 +13,7 @@ MARKETS = [
 
 @pytest.mark.parametrize("method", sorted(o.METHODS))
 @pytest.mark.parametrize("odds", MARKETS)
+@pytest.mark.filterwarnings("ignore:additive")
 def test_sums_to_one_and_valid(method, odds):
     p = o.fair(odds, method)
     assert p.sum() == pytest.approx(1)
@@ -59,3 +60,8 @@ def test_power_and_shin_shrink_longshots_more():
 def test_unknown_method():
     with pytest.raises(ValueError, match="pick one of"):
         o.fair([2, 2], "magic")
+
+
+def test_additive_warns_on_lopsided_market():
+    with pytest.warns(UserWarning, match="shin"):
+        o.additive([1.01, 30.0, 200.0])

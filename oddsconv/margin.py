@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 
 
@@ -17,10 +19,20 @@ def multiplicative(odds):
 
 
 def additive(odds):
-    """Subtract the same amount from every outcome."""
+    """Subtract the same amount from every outcome.
+
+    On very lopsided markets this pushes the longshot below zero. When that happens the
+    outcome is floored at a tiny value and the rest renormalised, and a warning is raised,
+    because at that point you probably want power or shin instead.
+    """
     q = implied(odds)
     n = q.shape[-1]
-    return q - (q.sum(axis=-1, keepdims=True) - 1) / n
+    p = q - (q.sum(axis=-1, keepdims=True) - 1) / n
+    if (p <= 0).any():
+        warnings.warn("additive method gave non-positive probabilities, clipping. Consider 'shin'.", stacklevel=2)
+        p = np.clip(p, 1e-6, None)
+        p = p / p.sum(axis=-1, keepdims=True)
+    return p
 
 
 def _bisect(f, lo, hi, n, iters=60):
