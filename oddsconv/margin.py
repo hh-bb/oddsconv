@@ -43,3 +43,34 @@ def power(odds):
     k = _bisect(lambda k: (q2 ** k[:, None]).sum(-1) - 1, 1.0, 10.0, len(q2))
     p = q2 ** k[:, None]
     return p[0] if single else p
+
+
+def _shin_probs(q2, z):
+    s = q2.sum(-1, keepdims=True)
+    z = z[:, None]
+    return (np.sqrt(z**2 + 4 * (1 - z) * q2**2 / s) - z) / (2 * (1 - z))
+
+
+def shin(odds, return_z=False):
+    """Shin (1993): assumes a share z of money comes from insiders and prices that in.
+    Usually the best calibrated of the simple methods on football 1X2 markets.
+    """
+    q = implied(odds)
+    single = q.ndim == 1
+    q2 = np.atleast_2d(q)
+    z = _bisect(lambda z: _shin_probs(q2, z).sum(-1) - 1, 0.0, 0.5, len(q2))
+    p = _shin_probs(q2, z)
+    p = p / p.sum(-1, keepdims=True)  # clean up bisection rounding
+    if single:
+        p, z = p[0], z[0]
+    return (p, z) if return_z else p
+
+
+METHODS = {"multiplicative": multiplicative, "additive": additive, "power": power, "shin": shin}
+
+
+def fair(odds, method="shin"):
+    try:
+        return METHODS[method](odds)
+    except KeyError:
+        raise ValueError(f"unknown method {method!r}, pick one of {sorted(METHODS)}") from None
